@@ -146,6 +146,34 @@ function drawMoonwell(c: Ctx): void {
   for (const [mx, my] of [[x - 44, y - 24], [x + 38, y - 22], [x - 10, y - 15]]) { ell(c, mx, my, 8, 3, '#2f7a4a', null); circ(c, mx + 2, my - 1, 1.6, '#ff9ae6', null); }
 }
 
+/* ------------------------------ Moonstone -------------------------- */
+
+/** A standing stone with a carved crescent. oy: base as a fraction of h; runeY: crescent above the base. */
+export const STONE_TEX = { w: 64, h: 100, oy: 92 / 100, runeY: -54 };
+
+function drawMoonstone(c: Ctx): void {
+  const x = 32, y = 92;
+  softShadow(c, x, y + 1, 24, 6, 0.5);
+  // the menhir: pale silver, painted light so a tint can put it to sleep
+  shape(c, cc => {
+    cc.moveTo(x - 17, y); cc.lineTo(x - 19, y - 40); cc.quadraticCurveTo(x - 17, y - 76, x - 4, y - 84);
+    cc.quadraticCurveTo(x + 8, y - 88, x + 15, y - 74); cc.lineTo(x + 19, y - 30); cc.lineTo(x + 17, y); cc.closePath();
+  }, lg(c, x - 19, 0, x + 19, 0, [[0, '#9aa8bc'], [0.35, '#e4ecf6'], [0.7, '#b4c2d4'], [1, '#6e7c92']]), NIGHT, 2.4);
+  // weathering
+  c.strokeStyle = 'rgba(10,15,26,0.35)'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(x - 12, y - 18); c.lineTo(x - 6, y - 26); c.moveTo(x + 10, y - 60); c.lineTo(x + 13, y - 50); c.stroke();
+  // carved crescent, glowing
+  const ry = y + STONE_TEX.runeY;
+  c.fillStyle = rg(c, x, ry, 14, [[0, 'rgba(191,250,255,0.8)'], [1, 'rgba(191,250,255,0)']]);
+  c.fillRect(x - 14, ry - 14, 28, 28);
+  shape(c, cc => { cc.arc(x, ry, 8, Math.PI * 0.3, Math.PI * 1.7); cc.arc(x + 4, ry, 6, Math.PI * 1.62, Math.PI * 0.38, true); cc.closePath(); }, '#f2fdff', '#4a9ac0', 1.4);
+  // dots of the old script below it
+  for (const dy of [14, 22, 30]) circ(c, x, ry + dy, 1.5, '#bffaff', null);
+  // moss at the foot
+  ell(c, x - 9, y - 3, 8, 3, '#2f7a4a', null); ell(c, x + 10, y - 2, 6, 2.5, '#2f6a4a', null);
+  circ(c, x - 6, y - 5, 1.5, '#ff9ae6', null);
+}
+
 /* ------------------------------ registration ----------------------- */
 
 export function generateWorld(scene: Phaser.Scene): void {
@@ -153,6 +181,7 @@ export function generateWorld(scene: Phaser.Scene): void {
     tex(scene, `decor_${d}`, 64, 72, c => drawDecor(c, d));
   }
   tex(scene, 'moonwell', MOONWELL_TEX.w, MOONWELL_TEX.h, c => drawMoonwell(c));
+  tex(scene, 'moonstone', STONE_TEX.w, STONE_TEX.h, c => drawMoonstone(c));
   // a single life petal (tinted at runtime)
   tex(scene, 'petal', 12, 20, c => {
     shape(c, cc => { cc.moveTo(6, 1); cc.bezierCurveTo(12, 6, 12, 14, 6, 19); cc.bezierCurveTo(0, 14, 0, 6, 6, 1); }, lg(c, 0, 0, 0, 20, [[0, '#ffffff'], [1, '#d8d8e8']]), NIGHT, 1.2);

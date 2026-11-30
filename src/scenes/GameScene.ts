@@ -5,11 +5,11 @@ import { LEVELS } from '../data/levels';
 import type { LevelDef } from '../data/levels';
 import { ENEMIES } from '../data/enemies';
 import type { DamageType } from '../data/enemies';
-import { TOWERS, BASE_CRYSTALS, ELEMENT_COLOR, ELEMENT_NAME, CYLINDER_FIELD, CYLINDER_CAPACITY, PYLON, FUSE_RANGE, ATTUNE_MAX, ATTUNE_DMG, fusionOf } from '../data/towers';
+import { TOWERS, BASE_CRYSTALS, ELEMENT_COLOR, ELEMENT_NAME, CYLINDER_FIELD, CYLINDER_CAPACITY, PYLON, MOONSTONE, FUSE_RANGE, ATTUNE_MAX, ATTUNE_DMG, fusionOf } from '../data/towers';
 import type { TowerSpec, Element } from '../data/towers';
 import { PathLine, generateSpots, minPathDist, callButtonPos } from '../game/PathLine';
 import { Enemy } from '../game/Enemy';
-import { Tower, Pylon, CylinderNode } from '../game/Tower';
+import { Tower, Pylon, CylinderNode, Moonstone } from '../game/Tower';
 import { Network } from '../game/Network';
 import { ViewControl, FINGER_R, isTap } from '../game/ViewControl';
 import type { Projectile } from '../game/Projectile';
@@ -54,6 +54,7 @@ export class GameScene extends Phaser.Scene {
   paths: PathLine[] = [];
   towers: Tower[] = [];
   pylons: Pylon[] = [];
+  stones: Moonstone[] = [];
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   fires: Fire[] = [];
@@ -112,7 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.anims.globalTimeScale = 1;
     this.level = LEVELS[this.levelIndex];
     this.paths = this.level.paths.map(p => new PathLine(p));
-    this.towers = []; this.pylons = []; this.enemies = []; this.projectiles = []; this.fires = []; this.decor = [];
+    this.towers = []; this.pylons = []; this.stones = []; this.enemies = []; this.projectiles = []; this.fires = []; this.decor = [];
     this.queue = []; this.callButtons = [];
     this.energy = this.level.startEnergy;
     this.lives = this.level.lives;
@@ -134,6 +135,8 @@ export class GameScene extends Phaser.Scene {
     this.placeCylinder();
     this.addAmbience();
     this.network = new Network(this, new CylinderNode(this.endPt.x, this.endPt.y, CYLINDER_FIELD, CYLINDER_CAPACITY));
+    this.stones = (this.level.stones ?? []).map(([x, y]) => new Moonstone(this, x, y));
+    this.network.dormant = () => this.stones.filter(st => !st.awake);
     this.network.onCut = (at) => {
       this.fx.linkCut(at.x, at.y);
       sfx.zap();
@@ -198,6 +201,7 @@ export class GameScene extends Phaser.Scene {
       const pad = kind === 'fern' ? 38 : 48;
       if (minPathDist(this.paths, x, y) < pad) continue;
       if (dist(x, y, this.endPt.x, this.endPt.y) < 80) continue;
+      if ((this.level.stones ?? []).some(([sx, sy]) => dist(x, y, sx, sy) < 50)) continue;
       if (rectsContain(HUD_ZONES, x, y, 6)) continue;
       if (placed.some(p => dist(p.x, p.y, x, y) < 34)) continue;
       placed.push({ x, y });
@@ -422,6 +426,9 @@ export class GameScene extends Phaser.Scene {
     const boss = wave.some(g => ENEMIES[g[0]].boss);
     this.toast(boss ? 'The Hollow King approaches!' : this.waveIdx === this.totalWaves ? 'The final night!' : `${ORDINAL[this.waveIdx - 1]} Night`, 1600);
     if (this.tutorial === 2) { this.tutorial = 3; this.clearHint(); }
+    if (this.waveIdx === 1 && this.stones.some(st => !st.awake)) {
+      this.tip('stones', 'Sleeping Moonstones', 'Old standing stones dot the land. Tap one to wake it: it lights the ground around it like a small Moonwell, so you can plant far from home.');
+    }
   }
 
 
@@ -524,6 +531,11 @@ export class GameScene extends Phaser.Scene {
   /* Input                                                             */
   /* ================================================================ */
 
+  /** The Moonstone under a tap, if any. */
+  private stoneAt(x: number, y: number, reach = 0): Moonstone | null {
+    return this.stones.find(st => Math.abs(st.x - x) <= Math.max(26, reach) && y >= st.y - 92 && y <= st.y + Math.max(16, reach)) ?? null;
+  }
+
   /** The structure under a tap; `reach` widens the hit box for fingertips on a small screen. */
   private structureAt(x: number, y: number, reach = 0): Structure | null {
     let best: Structure | null = null, bd = Infinity;
@@ -546,6 +558,8 @@ export class GameScene extends Phaser.Scene {
     if (rectsContain(HUD_ZONES, ux, uy, 0)) { this.hideInfo(); return; }
 
     const reach = this.view.worldSpan(FINGER_R);
+    const stone = this.stoneAt(x, y, reach);
+    if (stone) { this.openStoneMenu(stone); return; }
     const s = this.structureAt(x, y, reach);
     if (s) { this.openStructureMenu(s); return; }
 
@@ -595,7 +609,7 @@ export class GameScene extends Phaser.Scene {
     if (x < 34 || x > W - 34 || y < 90 || y > H - 22) return 'edge';
     if (minPathDist(this.paths, x, y) < ROAD_CLEAR) return 'road';
     if (dist(x, y, this.endPt.x, this.endPt.y) < 70) return 'crowded';
-    if ([...this.towers, ...this.pylons].some(s => dist(s.x, s.y, x, y) < MIN_GAP)) return 'crowded';
+    if ([...this.towers, ...this.pylons, ...this.stones].some(s => dist(s.x, s.y, x, y) < MIN_GAP)) return 'crowded';
     if (!this.network.inField(x, y)) return 'power';
     if (!pylon && !this.network.hasCapacity(x, y)) return 'full';
     return null;
@@ -607,8 +621,10 @@ export class GameScene extends Phaser.Scene {
       case 'crowded': return 'Too close to another structure.';
       case 'edge': return 'Too close to the edge of the map.';
       case 'hud': return 'Keep clear of the moon track and the dock: they cover this spot when the whole map is in view.';
-      case 'full': return `Every light here is at full load (see the pips above it). The Moonwell feeds ${CYLINDER_CAPACITY} blooms and each Moth Lantern ${PYLON.capacity}. Hang a Lantern, or fuse two blooms to free a slot.`;
-      default: return 'Plant inside the Moonwell\'s glow. Hang a Moth Lantern at its edge to spread the light.';
+      case 'full': return `Every light here is at full load (see the pips above it). The Moonwell feeds ${CYLINDER_CAPACITY} blooms, a Moonstone ${MOONSTONE.capacity} and each Moth Lantern ${PYLON.capacity}. Hang a Lantern, or fuse two blooms to free a slot.`;
+      default: return this.stones.some(st => !st.awake)
+        ? 'Plant inside the glow. Hang a Moth Lantern at its edge to spread the light, or wake a Moonstone.'
+        : 'Plant inside the glow. Hang a Moth Lantern at its edge to spread the light.';
     }
   }
 
@@ -659,6 +675,43 @@ export class GameScene extends Phaser.Scene {
       : 'Blooms fight the Blight. Moth Lanterns spread the glow.\nTap a petal to see details, tap again to plant.');
     this.menu = new RadialMenu(this, x, y, opts, () => this.energy, this.menuScale());
     if (this.tutorial === 1) this.clearHint();
+  }
+
+  /** A sleeping Moonstone opens a one-petal menu to wake it; an awake one just shows its glow. */
+  private openStoneMenu(st: Moonstone): void {
+    this.closeMenu();
+    this.selectedEnemy = null;
+    if (st.awake) {
+      this.menuAt = { x: st.x, y: st.y };
+      this.showInfo(MOONSTONE.name, `Awake: it lights the ground around it and feeds up to ${MOONSTONE.capacity} blooms. Its moonbeams can still be snipped.`);
+      this.menuAt = null;
+      this.drawRange(st.x, st.y, MOONSTONE.field, 0x9feaff);
+      this.flashField();
+      this.time.delayedCall(1500, () => { if (!this.menu) this.rangeGfx.clear(); });
+      sfx.click();
+      return;
+    }
+    this.menuAt = { x: st.x, y: st.y };
+    this.drawRange(st.x, st.y, MOONSTONE.field, 0x9feaff);
+    this.network.showField(true);
+    const opts: RadialOption[] = [{
+      icon: 'moonstone', iconSize: 44, angle: -90, price: MOONSTONE.cost, confirm: true,
+      onSelect: () => this.showInfo(`Wake the ${MOONSTONE.name}  ·  ${MOONSTONE.cost}`, `${MOONSTONE.blurb}\nTap again to wake it.`),
+      action: () => this.awaken(st),
+    }];
+    this.showInfo(`Sleeping ${MOONSTONE.name}`, MOONSTONE.blurb);
+    this.menu = new RadialMenu(this, st.x, st.y - 40, opts, () => this.energy, this.menuScale());
+  }
+
+  awaken(st: Moonstone): void {
+    if (st.awake || !this.spend(MOONSTONE.cost)) return;
+    st.awaken();
+    this.network.add(st);
+    this.clearDecor(st.x, st.y);
+    sfx.upgrade();
+    this.closeMenu();
+    this.hideInfo();
+    this.flashField();
   }
 
   private openStructureMenu(s: Structure): void {

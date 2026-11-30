@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
-import { TOWERS, ELEMENT_COLOR, ATTUNE_DMG, ATTUNE_RANGE, SELL_RATIO, PYLON, attuneCost } from '../data/towers';
+import { TOWERS, ELEMENT_COLOR, ATTUNE_DMG, ATTUNE_RANGE, SELL_RATIO, PYLON, MOONSTONE, attuneCost } from '../data/towers';
 import type { TowerSpec } from '../data/towers';
-import { PED_TEX, PYLON_TEX, CRYSTAL_Y } from '../art/textures';
+import { PED_TEX, PYLON_TEX, CRYSTAL_Y, STONE_TEX } from '../art/textures';
 import { DEPTH } from '../config';
 import { dist, rand, randInt } from '../util';
 import type { Pt } from '../util';
@@ -16,7 +16,7 @@ let nextNodeId = 1;
 /** Anything that takes part in the energy network. */
 export interface PowerNode {
   readonly id: number;
-  readonly kind: 'cylinder' | 'pylon' | 'tower';
+  readonly kind: 'cylinder' | 'stone' | 'pylon' | 'tower';
   x: number;
   y: number;
   /** Radius of the energy field this node projects (0 for towers). */
@@ -36,6 +36,48 @@ export class CylinderNode implements PowerNode {
   parent: PowerNode | null = null;
   constructor(public x: number, public y: number, public field: number, public capacity: number) {}
   beamPoint(): Pt { return { x: this.x, y: this.y - 62 }; }
+}
+
+/**
+ * A Moonstone. Asleep it is just scenery that glows faintly; once woken (for a moonlight fee) it is a
+ * root of the network like the Moonwell: always lit, feeding blooms and lanterns in its field.
+ */
+export class Moonstone implements PowerNode {
+  readonly id = nextNodeId++;
+  readonly kind = 'stone' as const;
+  readonly field = MOONSTONE.field;
+  readonly capacity = MOONSTONE.capacity;
+  /** Awake = lit. A sleeping stone is not part of the network at all. */
+  powered = false;
+  parent: PowerNode | null = null;
+  private image: Phaser.GameObjects.Image;
+  private glow: Phaser.GameObjects.Image;
+  private glowTween: Phaser.Tweens.Tween;
+
+  constructor(private world: GameScene, public x: number, public y: number) {
+    const d = DEPTH.world + y;
+    this.image = world.add.image(x, y, 'moonstone').setOrigin(0.5, STONE_TEX.oy).setDepth(d).setTint(0x8f9ab8);
+    this.glow = world.add.image(x, y + STONE_TEX.runeY, 'glow').setBlendMode(ADD).setTint(0xbfe8ff).setScale(0.7).setAlpha(0.15).setDepth(d + 0.1);
+    this.glowTween = world.tweens.add({ targets: this.glow, alpha: 0.4, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  get awake(): boolean { return this.powered; }
+  beamPoint(): Pt { return { x: this.x, y: this.y + STONE_TEX.runeY }; }
+
+  awaken(): void {
+    if (this.powered) return;
+    this.powered = true;
+    const w = this.world;
+    this.image.clearTint();
+    this.glowTween.stop();
+    this.glow.setAlpha(0.8).setScale(1.3).setTint(0xe6fbff);
+    w.tweens.add({ targets: this.glow, alpha: 0.5, scale: 1.1, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // a pillar of moonlight answers from above
+    const pillar = w.add.image(this.x, this.y - 120, 'glow').setBlendMode(ADD).setTint(0xe8f4ff).setScale(0.6, 5).setAlpha(0).setDepth(this.image.depth + 0.2);
+    w.tweens.add({ targets: pillar, alpha: 0.6, duration: 250, yoyo: true, hold: 300, onComplete: () => pillar.destroy() });
+    w.fx.ring(this.x, this.y, this.field, 0x9feaff, 700);
+    w.fx.sparks(this.x, this.y + STONE_TEX.runeY, 0x9feaff, 14, 40);
+  }
 }
 
 export class Pylon implements PowerNode {

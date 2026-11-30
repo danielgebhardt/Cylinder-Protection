@@ -14,15 +14,20 @@ function segDist(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
 
+/** Roots are always lit and need no moonbeam: the Moonwell and every woken Moonstone. */
+const isRoot = (n: PowerNode) => n.kind === 'cylinder' || n.kind === 'stone';
+
 const key = (a: PowerNode, b: PowerNode) => (a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`);
 
 /**
  * The energy network. The Cylinder powers everything inside its field; pylons inside a powered
  * field relay power and project their own field. Every tower and pylon draws power through a
- * conduit from a powered source in range. Severing enemies cut conduits they pass through for a
+ * conduit from a powered source in range. Woken Moonstones are extra roots: lit on their own, like the
+ * Cylinder. Severing enemies cut conduits they pass through for a
  * few seconds; nodes then reroute through another source if one is in range, or go dark.
  */
 export class Network {
+  /** The Moonwell (other roots are Moonstones added later). */
   readonly root: PowerNode;
   nodes: PowerNode[] = [];
   private cuts = new Map<string, number>();
@@ -31,6 +36,8 @@ export class Network {
   private time = 0;
   private fieldStrong = false;
   private fieldDirty = true;
+  /** Sleeping Moonstones: their future glow is hinted with a dashed ring while the field is shown. */
+  dormant: () => PowerNode[] = () => [];
   /** Called the first time a conduit that was carrying power gets cut. */
   onCut: ((at: Pt) => void) | null = null;
 
@@ -78,7 +85,7 @@ export class Network {
   /** Work out which nodes have power and through which conduit. */
   private recompute(): void {
     const prevPowered = new Map(this.nodes.map(n => [n, n.powered]));
-    for (const n of this.nodes) if (n !== this.root) n.powered = false;
+    for (const n of this.nodes) if (!isRoot(n)) n.powered = false;
     const used = new Map<PowerNode, number>();
     const canFeed = (src: PowerNode, n: PowerNode) => src.powered && src !== n && dist(src.x, src.y, n.x, n.y) <= src.field && !this.isCut(src, n)
       && (n.field > 0 || (used.get(src) ?? 0) < src.capacity);   // pylons never take a slot
@@ -97,20 +104,20 @@ export class Network {
     while (changed) {
       changed = false;
       for (const n of this.nodes) {
-        if (n === this.root || n.field <= 0 || n.powered) continue;
+        if (isRoot(n) || n.field <= 0 || n.powered) continue;
         const p = pick(n);
         if (p) { n.powered = true; n.parent = p; changed = true; }
       }
     }
     for (const n of this.nodes) {
-      if (n.field > 0 || n === this.root) continue;
+      if (n.field > 0 || isRoot(n)) continue;
       const p = pick(n);
       n.powered = !!p;
       if (p) { n.parent = p; used.set(p, (used.get(p) ?? 0) + 1); }
     }
     for (const n of this.nodes) {
       const was = prevPowered.get(n);
-      if (n.kind !== 'cylinder' && was !== n.powered) {
+      if (!isRoot(n) && was !== n.powered) {
         (n as unknown as { setPowered?: (on: boolean) => void }).setPowered?.(n.powered);
         if (n.field > 0) this.fieldDirty = true;
       }
@@ -126,7 +133,7 @@ export class Network {
     const cutters = enemies.filter(e => e.alive && e.def.severs);
     if (cutters.length) {
       for (const n of this.nodes) {
-        if (n === this.root) continue;
+        if (isRoot(n)) continue;
         for (const s of this.nodes) {
           if (s.field <= 0 || s === n || dist(s.x, s.y, n.x, n.y) > s.field) continue;
           for (const e of cutters) {
@@ -147,7 +154,7 @@ export class Network {
     const g = this.beams;
     g.clear();
     for (const n of this.nodes) {
-      if (n === this.root) continue;
+      if (isRoot(n)) continue;
       const b = n.beamPoint();
       if (n.powered && n.parent) {
         const a = n.parent.beamPoint();
@@ -187,7 +194,7 @@ export class Network {
       if (!src.powered) continue;
       const bp = src.beamPoint();
       const n = this.load(src);
-      const y = bp.y - (src.kind === 'cylinder' ? 58 : 22);
+      const y = bp.y - (src.kind === 'cylinder' ? 58 : src.kind === 'stone' ? 40 : 22);
       for (let i = 0; i < src.capacity; i++) {
         const x = bp.x + (i - (src.capacity - 1) / 2) * 9;
         if (i < n) { g.fillStyle(0x9feaff, 0.45); g.fillCircle(x, y, 4.5); g.fillStyle(0xffffff, 1); g.fillCircle(x, y, 2.4); }
@@ -211,6 +218,15 @@ export class Network {
       if (!s.powered) continue;
       g.lineStyle(strong ? 2.5 : 1.5, 0x9feaff, strong ? 0.55 : 0.22);
       g.strokeCircle(s.x, s.y, s.field);
+    }
+    if (strong) {
+      g.lineStyle(2, 0xd8f4ff, 0.4);
+      for (const s of this.dormant()) {
+        const n = 40;
+        for (let i = 0; i < n; i += 2) {
+          g.beginPath(); g.arc(s.x, s.y, s.field, (i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2); g.strokePath();
+        }
+      }
     }
   }
 }
