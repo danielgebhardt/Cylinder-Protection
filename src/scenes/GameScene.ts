@@ -11,6 +11,7 @@ import { PathLine, generateSpots, minPathDist, callButtonPos } from '../game/Pat
 import { Enemy } from '../game/Enemy';
 import { Tower, Pylon, CylinderNode } from '../game/Tower';
 import { Network } from '../game/Network';
+import { ViewControl, FINGER_R, isTap } from '../game/ViewControl';
 import type { Projectile } from '../game/Projectile';
 import { Effects } from '../game/Effects';
 import { RadialMenu } from '../ui/RadialMenu';
@@ -58,6 +59,7 @@ export class GameScene extends Phaser.Scene {
   fires: Fire[] = [];
   network!: Network;
   fx!: Effects;
+  view!: ViewControl;
 
   energy = 0;
   lives = 0;
@@ -151,17 +153,22 @@ export class GameScene extends Phaser.Scene {
     (window as unknown as { __scene: GameScene; __TOWERS: typeof TOWERS }).__scene = this;
     (window as unknown as { __TOWERS: typeof TOWERS }).__TOWERS = TOWERS;
 
-    this.input.on('pointerdown', this.onPointerDown, this);
+    this.view = new ViewControl(this);
+    this.view.onTap = (x, y, ux, uy) => this.onTap(x, y, ux, uy);
+    this.view.offscreen = () => this.enemies.filter(e => e.alive).map(e => ({ x: e.x, y: e.y, boss: !!e.def.boss }));
+    this.view.initialView(this.endPt);
+    this.input.on('pointerdown', unlockAudio);
     const onBack = () => this.onBack();
     this.game.events.on('backbutton', onBack);
     this.game.events.on('apppause', this.autoPause, this);
     this.events.once('shutdown', () => {
       this.game.events.off('backbutton', onBack);
       this.game.events.off('apppause', this.autoPause, this);
-      this.input.off('pointerdown', this.onPointerDown, this);
+      this.input.off('pointerdown', unlockAudio);
     });
 
     this.cameras.main.fadeIn(350, 0, 0, 0);
+    this.view.ui.fadeIn(350, 0, 0, 0);
     this.toast(this.level.name, 2600, 170);
     if (this.levelIndex === 0 && !(load().stars[0] > 0)) {
       this.tutorial = 1;
@@ -517,43 +524,69 @@ export class GameScene extends Phaser.Scene {
   /* Input                                                             */
   /* ================================================================ */
 
-  private structureAt(x: number, y: number): Structure | null {
+  /** The structure under a tap; `reach` widens the hit box for fingertips on a small screen. */
+  private structureAt(x: number, y: number, reach = 0): Structure | null {
     let best: Structure | null = null, bd = Infinity;
     for (const s of [...this.towers, ...this.pylons]) {
       const top = s instanceof Pylon ? 100 : 80;
-      if (Math.abs(s.x - x) > 30 || y < s.y - top || y > s.y + 18) continue;
+      if (Math.abs(s.x - x) > Math.max(30, reach) || y < s.y - top || y > s.y + Math.max(18, reach)) continue;
       const d = Math.abs(s.x - x) + Math.abs(s.y - 20 - y) * 0.5;
       if (d < bd) { bd = d; best = s; }
     }
     return best;
   }
 
-  private onPointerDown(p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
-    unlockAudio();
-    if (this.paused || this.ended || over.length > 0) return;
-    const x = p.worldX, y = p.worldY;
+  /** A tap on the map (gestures and HUD buttons are handled elsewhere). ux/uy: screen point in HUD units. */
+  private onTap(wx: number, wy: number, ux: number, uy: number): void {
+    if (this.paused || this.ended) return;
+    let x = wx, y = wy;
 
-    // a tap anywhere else just closes an open menu
+    // a tap anywhere else just closes an open menu; so does a tap on the HUD's empty parts
     if (this.menu) { this.closeMenu(); this.hideInfo(); return; }
+    if (rectsContain(HUD_ZONES, ux, uy, 0)) { this.hideInfo(); return; }
 
-    const s = this.structureAt(x, y);
+    const reach = this.view.worldSpan(FINGER_R);
+    const s = this.structureAt(x, y, reach);
     if (s) { this.openStructureMenu(s); return; }
 
     let pick: Enemy | null = null, pd = Infinity;
     for (const e of this.enemies) {
       const d = dist(x, y, e.x, e.y - e.hitHeight * 0.7);
-      if (d < e.def.radius + 16 && d < pd) { pd = d; pick = e; }
+      if (d < e.def.radius + Math.max(16, reach) && d < pd) { pd = d; pick = e; }
     }
     if (pick) { this.selectedEnemy = pick; this.showEnemyInfo(pick); sfx.click(); return; }
     this.selectedEnemy = null;
 
-    const why = this.cantPlace(x, y, true);
+    let why = this.cantPlace(x, y, true);
     if (why) {
-      if (why !== 'hud') { sfx.error(); this.showInfo(why === 'power' ? 'No moonlight here' : why === 'full' ? 'Not enough moonlight' : 'Can\'t plant here', this.placeReason(why)); this.flashField(); }
-      else this.hideInfo();
+      // fingers are imprecise: nudge the tap to the nearest legal spot within a fingertip
+      const near = this.nearestFree(x, y, reach);
+      if (near) { x = near.x; y = near.y; why = null; }
+    }
+    if (why) {
+      sfx.error();
+      this.showInfo(why === 'power' ? 'No moonlight here' : why === 'full' ? 'Not enough moonlight' : 'Can\'t plant here', this.placeReason(why));
+      this.flashField();
       return;
     }
     this.openBuildMenu(x, y);
+  }
+
+  /** The closest spot within `reach` of (x, y) where a Moth Lantern could go, if any. */
+  private nearestFree(x: number, y: number, reach: number): Pt | null {
+    for (let r = 3; r <= reach; r += 3) {
+      const n = Math.max(8, Math.round((Math.PI * 2 * r) / 4));
+      let best: Pt | null = null, bd = Infinity;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+        if (this.cantPlace(px, py, true)) continue;
+        const d = dist(px, py, x, y);
+        if (d < bd) { bd = d; best = { x: px, y: py }; }
+      }
+      if (best) return best;
+    }
+    return null;
   }
 
   /** Why a structure can't go at (x, y), or null if it can. */
@@ -573,6 +606,7 @@ export class GameScene extends Phaser.Scene {
       case 'road': return 'Too close to the road.';
       case 'crowded': return 'Too close to another structure.';
       case 'edge': return 'Too close to the edge of the map.';
+      case 'hud': return 'Keep clear of the moon track and the dock: they cover this spot when the whole map is in view.';
       case 'full': return `Every light here is at full load (see the pips above it). The Moonwell feeds ${CYLINDER_CAPACITY} blooms and each Moth Lantern ${PYLON.capacity}. Hang a Lantern, or fuse two blooms to free a slot.`;
       default: return 'Plant inside the Moonwell\'s glow. Hang a Moth Lantern at its edge to spread the light.';
     }
@@ -623,7 +657,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.showInfo('Plant', full ? 'Every light here is at full load: hang a Moth Lantern to feed more blooms.'
       : 'Blooms fight the Blight. Moth Lanterns spread the glow.\nTap a petal to see details, tap again to plant.');
-    this.menu = new RadialMenu(this, x, y, opts, () => this.energy);
+    this.menu = new RadialMenu(this, x, y, opts, () => this.energy, this.menuScale());
     if (this.tutorial === 1) this.clearHint();
   }
 
@@ -671,7 +705,13 @@ export class GameScene extends Phaser.Scene {
       this.showTowerInfo(t);
       this.drawRange(t.x, t.y, t.range, ELEMENT_COLOR[t.spec.elements[0]]);
     }
-    this.menu = new RadialMenu(this, s.x, s.y - 34, opts, () => this.energy);
+    this.menu = new RadialMenu(this, s.x, s.y - 34, opts, () => this.energy, this.menuScale());
+  }
+
+  /** Petal menus grow with the zoom up to the phone's starting view, then keep their on-screen size. */
+  private menuScale(): number {
+    const s = this.view.cssScale;
+    return Phaser.Math.Clamp(Math.max(0.85, s) / (s * this.view.z), 0.6, 1);
   }
 
   private closeMenu(): void {
@@ -851,7 +891,7 @@ export class GameScene extends Phaser.Scene {
     this.moonGfx = this.add.graphics().setDepth(d + 2);
     this.moonHit = this.add.circle(0, 0, 24, 0x000000, 0).setDepth(d + 3).setInteractive({ useHandCursor: true });
     this.moonHit.on('pointerdown', () => unlockAudio());
-    this.moonHit.on('pointerup', () => { if (!this.paused && !this.ended) this.startNextWave(true); });
+    this.moonHit.on('pointerup', (p: Phaser.Input.Pointer) => { if (isTap(this, p) && !this.paused && !this.ended) this.startNextWave(true); });
     this.nightText = txt(this, W / 2, 80, '', { size: 16, color: '#e6f6ff', strokeThickness: 4 }).setDepth(d);
     this.nextText = txt(this, W / 2, 100, '', { size: 12, color: '#ff9ae6', strokeThickness: 3, body: true }).setDepth(d);
 
@@ -876,7 +916,8 @@ export class GameScene extends Phaser.Scene {
     this.speedText = txt(this, 468, 686, '×1', { size: 12, color: '#cfe6f0', strokeThickness: 3 }).setDepth(d + 1);
     const sp = this.add.circle(468, 698, 24, 0x000000, 0).setDepth(d + 3).setInteractive({ useHandCursor: true });
     sp.on('pointerdown', () => unlockAudio());
-    sp.on('pointerup', () => {
+    sp.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!isTap(this, p)) return;
       sfx.click();
       this.speed = this.speed === 1 ? 2 : 1;
       this.speedText.setText(`×${this.speed}`);
@@ -888,7 +929,7 @@ export class GameScene extends Phaser.Scene {
     pg.fillStyle(0xcfe6f0); pg.fillRoundedRect(804, 690, 5, 18, 2); pg.fillRoundedRect(815, 690, 5, 18, 2);
     const ph = this.add.circle(812, 699, 24, 0x000000, 0).setDepth(d + 3).setInteractive({ useHandCursor: true });
     ph.on('pointerdown', () => unlockAudio());
-    ph.on('pointerup', () => { sfx.click(); this.pause(); });
+    ph.on('pointerup', (p: Phaser.Input.Pointer) => { if (isTap(this, p)) { sfx.click(); this.pause(); } });
 
     // info bar
     this.info = this.add.container(W / 2, H - 52).setDepth(d + 5).setVisible(false);
@@ -913,7 +954,7 @@ export class GameScene extends Phaser.Scene {
     const t = txt(this, 0, 40, label, { size: 10, color: Phaser.Display.Color.IntegerToColor(edge).rgba, strokeThickness: 3 });
     const hit = this.add.circle(0, 0, 34, 0x000000, 0).setInteractive({ useHandCursor: true });
     hit.on('pointerdown', () => unlockAudio());
-    hit.on('pointerup', onUse);
+    hit.on('pointerup', (p: Phaser.Input.Pointer) => { if (isTap(this, p)) onUse(); });
     c.add([glow, g, img, t, hit]);
     c.setData('glow', glow);
     return c;
@@ -1044,7 +1085,8 @@ export class GameScene extends Phaser.Scene {
       if (!m) return;
       x = m.x; y = m.y; msg = 'Tap the moon to begin the first night';
     } else return;
-    const c = this.add.container(x, y).setDepth(DEPTH.hud + 3);
+    // the first hint points at a spot on the map (zooms with it); the second at the HUD's moon track
+    const c = this.add.container(x, y).setDepth(this.tutorial === 1 ? DEPTH.menu - 1 : DEPTH.hud + 3);
     // arrow drawn pointing down at the origin, then rotated to face the target
     const arrow = this.add.triangle(0, 0, -14, -16, 14, -16, 0, 6, 0xff9ae6).setStrokeStyle(3, 0x0a0f1a);
     let label: Phaser.GameObjects.Text;
@@ -1083,12 +1125,23 @@ export class GameScene extends Phaser.Scene {
     this.infoBg.fillStyle(0x000000, 0.35); this.infoBg.fillRoundedRect(-w / 2 + 3, top + 4, w, h, 12);
     this.infoBg.fillStyle(0x141c34, 0.94); this.infoBg.fillRoundedRect(-w / 2, top, w, h, 12);
     this.infoBg.lineStyle(2, 0xff9ae6, 0.8); this.infoBg.strokeRoundedRect(-w / 2, top, w, h, 12);
-    // keep the info bar away from the open menu / selected enemy
-    const focusY = this.menuAt?.y ?? this.selectedEnemy?.y ?? 0;
-    // keep clear of the Moonwell too when it sits low and central
-    const wellLow = this.endPt.y > H - 260 && Math.abs(this.endPt.x - W / 2) < 380;
-    const atTop = focusY > H - 260 || (focusY === 0 && wellLow);
-    this.info.setPosition(W / 2, atTop ? (this.introCard?.active ? 252 : 122) - top : H - 112 - (h + top));
+    // the bar sits at the bottom (above the dock) or the top (below the moon track), whichever
+    // covers less of the open menu / selected enemy, worked out on screen since the map zooms
+    const topY = this.introCard?.active ? 252 : 122;
+    const boxTop: [number, number] = [topY, topY + h], boxBottom: [number, number] = [H - 112 - h, H - 112];
+    const focus = this.menuAt ?? this.selectedEnemy;
+    let atTop: boolean;
+    if (focus) {
+      const fy = this.view.toScreen(focus.x, focus.y).y;
+      const r = (this.menuAt ? 110 * this.menuScale() : 50) * this.view.z;
+      const overlap = (b: [number, number]) => Math.max(0, Math.min(b[1], fy + r) - Math.max(b[0], fy - r));
+      atTop = overlap(boxTop) < overlap(boxBottom);
+    } else {
+      // keep clear of the Moonwell too when it sits low and central on screen
+      const well = this.view.toScreen(this.endPt.x, this.endPt.y);
+      atTop = well.y > H - 260 && well.y < H + 40 && Math.abs(well.x - W / 2) < 380;
+    }
+    this.info.setPosition(W / 2, atTop ? topY - top : H - 112 - (h + top));
     this.info.setVisible(true);
   }
 

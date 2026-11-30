@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
-import { DEPTH, W, H } from '../config';
+import { DEPTH } from '../config';
 import { clamp, txt } from '../util';
 import { sfx, unlockAudio } from '../audio';
+import { isTap } from '../game/ViewControl';
 
 export interface RadialOption {
   icon: string;
@@ -51,10 +52,16 @@ export class RadialMenu {
   private selected = -1;
   private lastFunds = -1;
 
-  constructor(private scene: Phaser.Scene, x: number, y: number, options: RadialOption[], private getFunds: () => number) {
-    const reach = R + PL / 2 + 2;
-    const cx = clamp(x, reach, W - reach);
-    const cy = clamp(y, reach + 4, H - reach);
+  /** `scale` shrinks the bloom so it keeps a steady on-screen size while the map is zoomed in. */
+  constructor(private scene: Phaser.Scene, x: number, y: number, options: RadialOption[], private getFunds: () => number, readonly scale = 1) {
+    // keep the whole bloom inside the visible part of the (possibly zoomed and panned) map;
+    // worked out from scroll and zoom because worldView is only refreshed at render time
+    const reach = (R + PL / 2 + 2) * scale;
+    const cam = scene.cameras.main;
+    const vw = cam.width / cam.zoom, vh = cam.height / cam.zoom;
+    const vx = cam.scrollX + (cam.width - vw) / 2, vy = cam.scrollY + (cam.height - vh) / 2;
+    const cx = clamp(x, vx + reach, vx + vw - reach);
+    const cy = clamp(y, vy + reach + 4 * scale, vy + vh - reach);
     this.container = scene.add.container(cx, cy).setDepth(DEPTH.menu);
     // the glowing seed the bloom opens from
     const seedGlow = scene.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff6ad8).setScale(0.9).setAlpha(0.8);
@@ -63,12 +70,12 @@ export class RadialMenu {
     scene.tweens.add({ targets: seedGlow, scale: 1.15, alpha: 0.5, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // offset of menu center relative to the actual target (when clamped at screen edges)
     if (cx !== x || cy !== y) {
-      const dot = scene.add.circle(x - cx, y - cy, 6, 0xff9ae6);
+      const dot = scene.add.circle((x - cx) / scale, (y - cy) / scale, 6, 0xff9ae6);
       this.container.add(dot);
     }
     options.forEach((opt, i) => this.addSlot(opt, i));
-    this.container.setScale(0.4).setAlpha(0);
-    scene.tweens.add({ targets: this.container, scale: 1, alpha: 1, duration: 160, ease: 'Back.easeOut' });
+    this.container.setScale(0.4 * scale).setAlpha(0);
+    scene.tweens.add({ targets: this.container, scale, alpha: 1, duration: 160, ease: 'Back.easeOut' });
     this.refresh(true);
   }
 
@@ -102,7 +109,7 @@ export class RadialMenu {
       }
     }
     hit.on('pointerdown', () => unlockAudio());
-    hit.on('pointerup', () => this.tap(index));
+    hit.on('pointerup', (p: Phaser.Input.Pointer) => { if (isTap(this.scene, p)) this.tap(index); });
     this.container.add(c);
     this.slots.push(slot);
   }
