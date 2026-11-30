@@ -91,7 +91,10 @@ Court, each with its own night weather.
   bonus moonlight. Below it, which Blight is coming next.
 - **Around the Moonwell:** one glowing petal per life. Petals fall when the Blight gets through.
 - **Bottom centre:** the crescent dock with moonlight, Surge, Nova, speed (the moth) and pause.
+- **Zoom and pan:** pinch to zoom, drag to look around (mouse: wheel and drag). On a phone the
+  battle starts zoomed in on the Moonwell; small arrows at the screen edge point at Blight out of view.
 - **Planting:** tap glowing ground and a petal bloom opens with the four blooms and a Moth Lantern.
+  A tap that lands just on the road or too close to another plant moves to the nearest free spot.
   Tap a petal once for details, again to plant. Tap a bloom to attune, fuse or uproot it.
 - Tap any creature to see its armor, magic resistance and how to beat it.
 
@@ -176,6 +179,7 @@ src/
   game/
     Network.ts         the glow, moonbeams, capacity, snipping
     Tower.ts           bloom towers, Moth Lanterns, the Moonwell node
+    ViewControl.ts     zoom/pan gestures, the HUD's own camera, taps, off-screen enemy arrows
     PathLine.ts Enemy.ts Projectile.ts Effects.ts
   scenes/
     BootScene.ts       generates textures
