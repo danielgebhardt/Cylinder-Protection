@@ -46,7 +46,8 @@ src/config.ts          W/H 1280x720, RES (render scale), DEPTH layers, HUD_ZONES
 src/art/draw.ts        Canvas2D toolkit; tex() paints at RES and registers logical size (setLogicalSize)
 src/art/{fx,towers,units,world}.ts   all procedural art (no image assets); textures.ts = generateAll()
 src/data/{enemies,towers,levels}.ts  all tuning and names
-src/game/              Enemy, Tower (+ Pylon, CylinderNode), Network, Projectile, Effects, PathLine
+src/game/              Enemy, Tower (+ Pylon, CylinderNode), Network, Projectile, Effects, PathLine,
+                       ViewControl (battle zoom/pan, UI camera, taps, off-screen enemy arrows)
 src/scenes/            BootScene (waits for fonts, generates textures), MenuScene (world map, briefings), GameScene
 src/ui/                RadialMenu (petal bloom menu), widgets (panel, button, iconButton)
 tools/                 Playwright playtest scripts (see Testing)
@@ -77,6 +78,21 @@ tips, tutorial), menus (`openBuildMenu`, `openStructureMenu`, `build`, `buildPyl
   so the patch also applies in dev. Keep it when upgrading Phaser (it warns if patterns vanish).
 - Fonts: Cinzel is bundled via `@fontsource/cinzel`; BootScene waits for it before creating text.
   `txt()` uses Cinzel by default and the plain body font for wrapped text (`wrap` / `body: true`).
+- **Phone view** (`game/ViewControl.ts`, GameScene only): the main camera zooms `RES * z`
+  (z 1..`MAX_ZOOM` 2.25, bounded to the map); a second camera `view.ui` (zoom RES, fixed) draws
+  the HUD. On every `prerender` each top-level object's `cameraFilter` is set by depth:
+  **depth >= DEPTH.hud = HUD (screen-anchored), below = world**. So world-anchored things must stay
+  below DEPTH.hud (the Blight portals use hud - 1, the first tutorial hint DEPTH.menu - 1) and new
+  HUD must be >= DEPTH.hud. Phaser checks parents' filters for input, so containers are enough.
+  Map taps come from `view.onTap` (pointerup that moved < 10 CSS px, not on an interactive object,
+  no pinch); never use `pointer.worldX` (the pointer's camera is the UI camera): use
+  `view.toWorld` / `view.toScreen`. HUD `pointerup` handlers check `isTap()` so a drag that ends on
+  a button doesn't press it. Anything screen-space (info bar side, RadialMenu clamp) must convert
+  world -> screen. Phones (CSS px per world unit `view.cssScale` < 0.75) start zoomed on the
+  Moonwell; petal menus shrink with zoom (`menuScale`) to keep a fingertip size. Taps that land
+  on road/crowded/edge/power/hud are nudged to the nearest legal spot within `FINGER_R` CSS px.
+- Headless Chromium at deviceScaleFactor 3 runs a few fps, and Phaser timers advance by the capped
+  frame delta, so delayed calls (e.g. the tutorial hint at 900 ms) fire many seconds late in tests.
 - Tower pop-in must use stored base scale (repeated upgrades used to compound to invisible).
 - `HUD_ZONES` must match the HUD; level roads/Moonwell must not sit under the moon track (top
   centre, y < 100) or the dock (bottom centre, y > 625, x 390–890).
@@ -101,11 +117,16 @@ tips, tutorial), menus (`openBuildMenu`, `openStructureMenu`, `build`, `buildPyl
 
 ## Testing (cloud sessions have Chromium + Playwright preinstalled)
 
+Lab sessions don't: install it outside the repo (not in package.json) and point NODE_PATH at it, e.g.
+`cd <scratch>/pw && npm init -y && npm i playwright && npx playwright install chromium`, then
+`NODE_PATH=<scratch>/pw/node_modules node tools/shot.cjs ...`.
+
 ```bash
 npm run dev -- --port 5173            # leave running in the background
 npx tsc --noEmit                      # typecheck (also part of npm run build)
 node tools/shot.cjs 'http://localhost:5173/?level=0&debug' /tmp/x.png 3000
 node tools/battle-shot.cjs 3 /tmp/battle.png 6        # scripted battle; 4th arg 2 = phone density
+node tools/phone-check.cjs /tmp/phone                  # phone size: start zoom, pinch, pan, snap, tap-to-build
 node tools/texture-sheet.cjs /tmp/sheet.png '^enemy_' 1.3
 node tools/sim.cjs 0,1,2,3,4 balanced                  # balance check (~1.5 min per level)
 npm run build && node tools/webapp-check.cjs [shot.png] # web app: installable, SW control, offline boot
