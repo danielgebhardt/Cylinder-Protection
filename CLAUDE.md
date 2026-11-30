@@ -27,6 +27,12 @@ working offline and from the home-screen icon.
   **moonbeam** (conduit) from a lit source with a free slot; lanterns never use a slot. Enemies with
   `severs` (Shadow Moth/bat, Blight Wisp/wraith, Hollow King/warlord) cut beams they touch for 3 s;
   nodes reroute or go dark. Capacity pips are drawn above sources.
+- **Moonstones** (`Moonstone` in `game/Tower.ts`, `MOONSTONE` in `data/towers.ts`, `stones` per level in
+  `data/levels.ts`): fixed standing stones, asleep at the start. Tapping one opens a one-petal menu;
+  `awaken(st)` (cost 55) adds it to the network as a second **root** (field 140, capacity 2): always
+  lit, no beam back to the Moonwell; its beams to blooms can still be cut. Sleeping stones block
+  building (`crowded`) and show a dashed ring of their future field while the field is emphasised.
+  Spots were picked to cover road the Moonwell can't reach (>= 320 from it, 62-100 from the road).
 - **Currency**: moonlight (`energy` in code; enemy `gold` field = reward).
 - **Blooms** (`data/towers.ts`): 4 base elements fire/frost/storm/earth = Ember Bloom, Frost Lily,
   Storm Orchid, Stone Thistle. Fusing two neighbouring base blooms (`fusionOf`, `FUSE_RANGE` 105,

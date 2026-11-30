@@ -1,5 +1,6 @@
 // Headless balance check: a computer player builds blooms, extends the glow with lanterns, fuses, attunes and uses Surge/Nova on each level, then prints petals left and leaks per night.
-// Usage (dev server running on :5173): node tools/sim.cjs 0,1,2,3,4 [balanced|nofuse|spam]
+// Usage (dev server running on :5173): node tools/sim.cjs 0,1,2,3,4 [balanced|nofuse|nostones|spam]
+// (nostones: never wakes a Moonstone, otherwise like balanced)
 // Uses the Playwright that is preinstalled in Claude Code cloud sessions (require('playwright')).
 const { chromium } = require('playwright');
 (async () => {
@@ -39,6 +40,10 @@ const { chromium } = require('playwright');
             if (spot) { if (s.energy >= T[id].cost) { s.build(spot.x, spot.y, id); built++; acted = true; } continue; }
             // extend power towards the best unpowered spot
             const target = cands.find(c => c.cov > 35 && ['power', 'full'].includes(s.cantPlace(c.x, c.y)));
+            // a sleeping Moonstone that would light that spot beats a chain of lanterns
+            const stone = target && (s.stones || []).filter(st => !st.awake && Math.hypot(st.x - target.x, st.y - target.y) < 125)
+              .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
+            if (stone && style !== 'nostones') { if (s.energy >= 55) { s.awaken(stone); acted = true; } continue; }
             if (target && s.energy >= 40) {
               const opts = cands.filter(c => !s.cantPlace(c.x, c.y, true) && Math.hypot(c.x - target.x, c.y - target.y) > 30).sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y));
               if (opts[0]) { s.buildPylon(opts[0].x, opts[0].y); acted = true; continue; }
@@ -57,7 +62,7 @@ const { chromium } = require('playwright');
         if (s.lives !== (log.length ? log[log.length - 1][1] : s.level.lives)) log.push([s.waveIdx, s.lives]);
       }
       return { level: s.level.name, lives: s.lives, wave: s.waveIdx + '/' + s.level.waves.length, time: Math.round(t),
-        towers: s.towers.map(x => x.spec.id + (x.rank ? '+' + x.rank : '')).join(' '), pylons: s.pylons.length, energy: Math.floor(s.energy), leaks: log.map(l => l.join(':')).join(' ') };
+        towers: s.towers.map(x => x.spec.id + (x.rank ? '+' + x.rank : '')).join(' '), pylons: s.pylons.length, stones: (s.stones || []).filter(st => st.awake).length, energy: Math.floor(s.energy), leaks: log.map(l => l.join(':')).join(' ') };
     }, style);
     console.log(JSON.stringify(r));
     if (errs.length) console.log(errs.join('\n'));

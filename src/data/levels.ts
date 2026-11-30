@@ -24,6 +24,8 @@ export interface LevelDef {
   paths: [number, number][][];
   maxSpots: number;
   extraSpots?: [number, number][];
+  /** Sleeping Moonstones: tap one to wake it (MOONSTONE in towers.ts) and it lights the ground around it. */
+  stones?: [number, number][];
   theme: Theme;
   seed: number;
   waves: Group[][];
@@ -56,6 +58,7 @@ export const LEVELS: LevelDef[] = [
     name: 'Glimmerwood',
     subtitle: 'The Blight has found the old moon-road. Plant blooms in the Moonwell\'s glow and hold it back!',
     startEnergy: 300, lives: 20, hpMult: 1, maxSpots: 12, seed: 11, theme: GLADE, mapPos: [210, 470],
+    stones: [[850, 280], [530, 470]],
     paths: [[[-40, 190], [190, 185], [320, 250], [350, 410], [470, 520], [680, 525], [790, 410], [780, 270], [890, 175], [1050, 200], [1110, 350], [1175, 455]]],
     waves: [
       [['goblin', 6, 1.4]],
@@ -70,6 +73,7 @@ export const LEVELS: LevelDef[] = [
     name: 'Lantern Fen',
     subtitle: 'Shadow Moths drift over the fen, snipping any moonbeam in their path.',
     startEnergy: 400, lives: 20, hpMult: 1.15, maxSpots: 13, seed: 23, theme: FEN, mapPos: [430, 330],
+    stones: [[200, 460], [580, 250], [950, 480]],
     paths: [[[-40, 560], [170, 560], [290, 460], [260, 300], [350, 170], [550, 150], [660, 270], [620, 440], [730, 575], [930, 580], [1040, 455], [985, 305], [1060, 185], [1170, 230]]],
     waves: [
       [['goblin', 10, 0.9]],
@@ -86,6 +90,7 @@ export const LEVELS: LevelDef[] = [
     name: 'Mirrormere',
     subtitle: 'Two roads wind around the misty mere. Blight Witches mend their kin in the fog.',
     startEnergy: 600, lives: 20, hpMult: 1.45, pace: 1.2, maxSpots: 15, seed: 37, theme: MERE, mapPos: [660, 470],
+    stones: [[870, 330], [550, 430], [180, 530]],
     paths: [
       [[-40, 150], [200, 160], [380, 260], [540, 360], [700, 370], [850, 270], [1000, 290], [1090, 410], [1180, 430]],
       [[-40, 600], [200, 590], [390, 470], [540, 360], [700, 370], [850, 270], [1000, 290], [1090, 410], [1180, 430]],
@@ -107,6 +112,7 @@ export const LEVELS: LevelDef[] = [
     name: 'Frosted Hollow',
     subtitle: 'Blight Wisps drift through the snow. Stones pass right through them, and they snip your moonbeams.',
     startEnergy: 650, lives: 20, hpMult: 1.7, pace: 1.3, maxSpots: 15, seed: 41, theme: FROST, mapPos: [870, 300],
+    stones: [[260, 310], [930, 370], [630, 320]],
     paths: [[[240, -40], [300, 80], [430, 150], [235, 220], [200, 380], [380, 450], [620, 390], [860, 300], [1060, 350], [1120, 490], [1185, 590]]],
     waves: [
       [['wolf', 10, 0.8]],
@@ -127,6 +133,7 @@ export const LEVELS: LevelDef[] = [
     name: "The Hollow King's Court",
     subtitle: 'The Hollow King marches on the Moonwell himself. This is the final night!',
     startEnergy: 800, lives: 20, hpMult: 1.5, pace: 1.35, maxSpots: 17, seed: 59, theme: BLIGHT, mapPos: [1070, 460],
+    stones: [[460, 380], [960, 230], [1120, 500]],
     paths: [
       [[1320, 200], [1110, 200], [960, 300], [800, 245], [640, 180], [480, 255], [360, 380], [220, 400], [110, 400]],
       [[1320, 565], [1110, 565], [945, 480], [800, 525], [640, 585], [480, 505], [360, 380], [220, 400], [110, 400]],

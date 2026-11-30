@@ -133,5 +133,9 @@ export const CYLINDER_FIELD = 150;
 export const CYLINDER_CAPACITY = 5;
 export const PYLON = { id: 'pylon', name: 'Moth Lantern', cost: 40, field: 160, capacity: 3,
   blurb: 'Relays moonlight: extends the glow and powers up to 3 more blooms.' };
+/** A sleeping Moonstone (fixed spots per level). Woken, it is its own source of light: it needs no
+ *  moonbeam from the Moonwell, only its beams to the blooms it feeds can be snipped. */
+export const MOONSTONE = { name: 'Moonstone', cost: 55, field: 140, capacity: 2,
+  blurb: 'Wake it to light the ground around it like a small Moonwell. Feeds up to 2 blooms and any Moth Lanterns.' };
 /** How long a link stays broken after a severing enemy passes through it. */
 export const LINK_CUT_TIME = 3;

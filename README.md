@@ -49,9 +49,11 @@ install it: <https://github.com/danielgebhardt/Cylinder-Protection/releases/down
 ## How it plays
 
 **The Moonwell's glow.** The Moonwell lights the ground around it, and you can plant anywhere in that
-glow except on the road. **Moth Lanterns** relay the light outward and extend the glow. Every bloom
-is linked back to the Moonwell by a shining **moonbeam**, and each light can only feed so many blooms
-(the Moonwell 5, each Lantern 3; the pips above it show its load). **Shadow Moths, Blight Wisps and
+glow except on the road. **Moth Lanterns** relay the light outward and extend the glow. Old
+**Moonstones** stand in fixed places on every map: tap a sleeping one to wake it (55 moonlight) and it
+lights the ground around it like a small Moonwell, with no beam back home, so you can plant far
+along the road. Every bloom is linked to a light by a shining **moonbeam**, and each light can only
+feed so many blooms (the Moonwell 5, a Moonstone 2, each Lantern 3; the pips above it show its load). **Shadow Moths, Blight Wisps and
 the Hollow King snip moonbeams** they pass through, and blooms that lose their light droop and go
 dark until the beam recovers or reroutes. Defeated Blight leaves **moonlight**, the only currency.
 
