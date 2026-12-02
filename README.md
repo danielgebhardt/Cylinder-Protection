@@ -36,7 +36,7 @@ install it: <https://github.com/danielgebhardt/Cylinder-Protection/releases/down
 
 - **AltStore** (or SideStore): install AltStore with AltServer on a Mac/PC (<https://altstore.io>), download
   the .ipa on the iPhone, open it in AltStore (My Apps → +) and sign in with your Apple ID.
-- **Xcode** (Mac): build it yourself instead of using the .ipa. `npm ci && npm run ios && npm run ios:open`,
+- **Xcode** (Mac): build it yourself instead of using the .ipa. `corepack enable && pnpm install --frozen-lockfile && pnpm ios && pnpm ios:open`,
   then in Xcode select the **App** target → Signing & Capabilities → Team = your **Personal Team**
   (change the bundle identifier if Xcode says it's taken), plug in the iPhone and press Run. On the
   phone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts) and trust your
@@ -107,9 +107,10 @@ too; in the web app a phone held upright shows "turn your device sideways" and p
 ## Development
 
 ```bash
-npm install
-npm run dev          # http://localhost:5173 (also reachable from your phone on the same network)
-npm run build        # typecheck + production bundle in dist/ (also the installable web app)
+corepack enable      # once: pnpm 12 as pinned in package.json (needs Node 24)
+pnpm install
+pnpm dev             # http://localhost:5173 (also reachable from your phone on the same network)
+pnpm build           # typecheck + production bundle in dist/ (also the installable web app)
 node tools/webapp-check.cjs   # after a build: installable, service worker, boots offline (needs Playwright)
 ```
 
@@ -122,9 +123,9 @@ Handy URL parameters while developing:
 ## Android
 
 ```bash
-npm run cap:sync     # build web bundle and copy it into the Android project
-npm run cap:open     # open in Android Studio (then Run ▶)
-npm run android      # build, sync and run on a connected device/emulator
+pnpm cap:sync        # build web bundle and copy it into the Android project
+pnpm cap:open        # open in Android Studio (then Run ▶)
+pnpm android         # build, sync and run on a connected device/emulator
 ```
 
 The **Android, iOS and web app** workflow (`.github/workflows/android.yml`) rebuilds the APK on every
@@ -133,14 +134,14 @@ push to `main` (and keeps it as the `cylinder-protection-apk` artifact). Every b
 That key is only for sideloading, never for a Play Store release.
 
 App icon and splash sources live in `assets/`; regenerate the Android resources with
-`npx capacitor-assets generate --android`. The iOS app icon and launch logo (`scripts/icon.ts`) and the
+`pnpm exec capacitor-assets generate --android`. The iOS app icon and launch logo (`scripts/icon.ts`) and the
 web app icons (Vite build) are rasterised from the same `assets/` PNGs at build time and not committed.
 
 ## iOS
 
 ```bash
-npm run ios          # web build + iOS icons + sync into ios/ (works on Linux too)
-npm run ios:open     # open in Xcode (Mac), then Run
+pnpm ios             # web build + iOS icons + sync into ios/ (works on Linux too)
+pnpm ios:open        # open in Xcode (Mac), then Run
 ```
 
 The same workflow builds an unsigned `.ipa` on a macOS runner on **every push** (artifact

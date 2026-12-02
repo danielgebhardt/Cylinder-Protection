@@ -31,11 +31,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+      - name: Enable pnpm (Corepack, the version in package.json's packageManager)
+        run: corepack enable
       - name: Install frozen dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: Typecheck, build the web bundle and sync it into the Android project
-        run: npm run cap:sync
+        run: pnpm cap:sync
       # The same bundle is the installable web app on GitHub Pages (see the pages job).
       - name: Keep the web bundle for GitHub Pages
         if: github.ref == 'refs/heads/main'
@@ -136,11 +137,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+      - name: Enable pnpm (Corepack, the version in package.json's packageManager)
+        run: corepack enable
       - name: Install frozen dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: Web build, iOS icons, Capacitor sync
-        run: npm run ios
+        run: pnpm ios
       - name: Build the unsigned .ipa
         working-directory: ios/App
         run: |
