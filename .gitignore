@@ -10,3 +10,4 @@ android/local.properties
 android/.idea
 android/app/release
 android/capacitor-cordova-android-plugins/build
+.idea/
