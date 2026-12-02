@@ -1,7 +1,11 @@
 # Cylinder Protection — project notes for Claude
 
 Fantasy tower-defense game for Android, iOS and the browser by the repo owner. **TypeScript + Phaser 4.2 +
-Vite 8 + Capacitor 8**, TypeScript 7. The owner tests on an Android phone via the release APK
+Vite 8 + Capacitor 8**, TypeScript 7. Node 24 (`.nvmrc`, `engines`), pnpm 12 from Corepack
+(`packageManager`); phaser, typescript and vite come from the shared catalog `@kahlani84/pnpm-config`
+(`catalog:game` / `catalog:`, a config dependency in `pnpm-workspace.yaml`), the rest are exact
+versions. Phaser's agent skills are denied (`permissions`): never approve a dependency's skills or
+build scripts without a reason. The owner tests on an Android phone via the release APK
 link and gives design direction; Claude makes the decisions within that direction. The owner's
 family mainly plays the **installable web app** on iPhone/iPad (GitHub Pages), so it must keep
 working offline and from the home-screen icon.
@@ -61,7 +65,7 @@ android/               Capacitor project (committed); sideload.keystore committe
 ios/                   Capacitor iOS project (committed, Swift Package Manager, no CocoaPods)
 scripts/lib/iconart.ts dependency-free PNG decode/resample/encode; iOS + web icons from assets/*.png
 scripts/lib/webapp.ts  Vite plugin: manifest.webmanifest, icons, apple-touch-icon, sw.js (+ dev serving)
-scripts/icon.ts        writes the iOS AppIcon-1024.png + launch logo (gitignored), run by `npm run ios`
+scripts/icon.ts        writes the iOS AppIcon-1024.png + launch logo (gitignored), run by `pnpm ios`
 ```
 
 main.ts also registers `sw.js` (only `import.meta.env.PROD` and not `Capacitor.isNativePlatform()`),
@@ -128,14 +132,14 @@ Lab sessions don't: install it outside the repo (not in package.json) and point 
 `NODE_PATH=<scratch>/pw/node_modules node tools/shot.cjs ...`.
 
 ```bash
-npm run dev -- --port 5173            # leave running in the background
-npx tsc --noEmit                      # typecheck (also part of npm run build)
+pnpm dev --port 5173                  # leave running in the background
+pnpm exec tsc --noEmit                # typecheck (also part of pnpm build)
 node tools/shot.cjs 'http://localhost:5173/?level=0&debug' /tmp/x.png 3000
 node tools/battle-shot.cjs 3 /tmp/battle.png 6        # scripted battle; 4th arg 2 = phone density
 node tools/phone-check.cjs /tmp/phone                  # phone size: start zoom, pinch, pan, snap, tap-to-build
 node tools/texture-sheet.cjs /tmp/sheet.png '^enemy_' 1.3
 node tools/sim.cjs 0,1,2,3,4 balanced                  # balance check (~1.5 min per level)
-npm run build && node tools/webapp-check.cjs [shot.png] # web app: installable, SW control, offline boot
+pnpm build && node tools/webapp-check.cjs [shot.png]    # web app: installable, SW control, offline boot
 ```
 
 webapp-check serves `dist/` under `/Cylinder-Protection/` like Pages, checks CDP installability +
@@ -167,7 +171,7 @@ than this AI on first play.
   **https://danielgebhardt.github.io/Cylinder-Protection/**. Repo Settings → Pages → Source must be
   "GitHub Actions" (GITHUB_TOKEN can't enable it). The container can't reach *.github.io: ask the
   owner to check the live site.
-- `ios` (every push, macos-26, needs apk + publish so the release exists on main): `npm run ios`,
+- `ios` (every push, macos-26, needs apk + publish so the release exists on main): `pnpm ios`,
   unsigned `xcodebuild` Release for `generic/platform=iOS`, zips `Payload/App.app` into
   `cylinder-protection.ipa` (artifact `cylinder-protection-ipa`); on main
   `gh release upload latest cylinder-protection.ipa --clobber`:

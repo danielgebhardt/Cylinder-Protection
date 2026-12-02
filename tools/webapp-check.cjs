@@ -1,7 +1,7 @@
 // Checks the built web app (dist/) the way GitHub Pages serves it, under /Cylinder-Protection/:
 // installable (Chrome's own installability check), service worker in control after a reload,
 // and the game still boots offline (menu, and a level via ?level=0). Exits 1 on any failure.
-// Usage: npm run build && node tools/webapp-check.cjs [shot.png]
+// Usage: pnpm build && node tools/webapp-check.cjs [shot.png]
 // Uses the Playwright that is preinstalled in Claude Code cloud sessions (require('playwright')).
 const { chromium } = require('playwright');
 const http = require('node:http');

@@ -3,29 +3,33 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "cap:sync": "npm run build && npx cap sync android",
-    "cap:open": "npx cap open android",
-    "android": "npm run cap:sync && npx cap run android",
-    "ios": "npm run build && node scripts/icon.ts && npx cap sync ios",
-    "ios:open": "npx cap open ios"
+    "cap:sync": "pnpm build && cap sync android",
+    "cap:open": "cap open android",
+    "android": "pnpm cap:sync && cap run android",
+    "ios": "pnpm build && node scripts/icon.ts && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.2",
-    "@fontsource/cinzel": "^5.3.0",
-    "phaser": "^4.2.1"
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.2",
+    "@fontsource/cinzel": "5.3.0",
+    "phaser": "catalog:game"
   },
   "devDependencies": {
-    "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.6.2",
-    "@capacitor/ios": "^8.6.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.2",
+    "@capacitor/ios": "8.6.2",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }
