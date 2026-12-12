@@ -19,16 +19,16 @@
     "ios:open": "cap open ios"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "8.7.1",
     "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.2",
+    "@capacitor/core": "8.7.1",
     "@fontsource/cinzel": "5.3.0",
     "phaser": "catalog:game"
   },
   "devDependencies": {
     "@capacitor/assets": "4.0.0",
-    "@capacitor/cli": "8.6.2",
-    "@capacitor/ios": "8.6.2",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/ios": "8.7.1",
     "typescript": "catalog:",
     "vite": "catalog:"
   }
